@@ -1,0 +1,99 @@
+ЛАБОРАТОРНАЯ РАБОТА №5
+«Схема данных и справочник в Supabase»
+Проект: SuperGameShop
+
+ГЛАВНАЯ ИДЕЯ
+В ЛР №4 платформы приходили из локального JSON.
+В ЛР №5 тот же справочник хранится постоянно в PostgreSQL базы Supabase.
+Игры пока НЕ сохраняются в БД — они остаются в useState до ЛР №6.
+
+ГЛАВНАЯ ЦЕПОЧКА
+Supabase: таблица platforms
+-> src/lib/supabase.ts
+-> src/services/platforms.ts
+-> usePlatforms.ts
+-> App.tsx
+-> GameForm / GamesPage
+
+1. supabase/migrations/202611300001_initial_schema.sql
+Создаёт таблицы platforms и games.
+platforms — публичный справочник.
+games — будущая личная таблица, пока закрытая для браузера.
+
+2. PRIMARY KEY
+Однозначно определяет строку.
+platforms.id — первичный ключ платформы.
+games.id — первичный ключ игры.
+
+3. FOREIGN KEY
+games.platform_id ссылается на platforms.id.
+games.owner_id ссылается на auth.users.id.
+Нельзя сохранить ссылку на несуществующую платформу или пользователя.
+
+4. ОГРАНИЧЕНИЯ
+NOT NULL — значение обязательно.
+UNIQUE — запрещает дубликаты.
+CHECK — проверяет правило, например price > 0 или rating от 1 до 5.
+
+5. RLS И GRANT
+RLS определяет, какие строки доступны роли.
+GRANT определяет, какую операцию роль вообще имеет право выполнять.
+Для platforms разрешён только SELECT.
+Для games клиентских прав в ЛР №5 нет.
+
+6. supabase/seed.sql
+Заполняет platforms пятью платформами.
+Используется UPSERT, поэтому seed можно применить повторно без создания новых id.
+
+7. frontend/.env.local
+Локально содержит URL проекта и publishable key.
+Файл не попадает в Git.
+.env.example содержит только образец имён переменных.
+
+8. src/lib/supabase.ts
+Создаёт один общий Supabase-клиент через createClient.
+Не создаём новый клиент в каждом компоненте.
+
+9. src/services/platforms.ts
+Выполняет запрос к таблице platforms:
+.from('platforms')
+.select('id, name')
+.order('name')
+
+Также проверяет ошибку Supabase и структуру полученных данных.
+
+10. usePlatforms.ts
+Хранит platforms, status и error.
+Запускает сервис из useEffect.
+AbortController отменяет старый запрос, когда effect очищается.
+retry меняет requestNumber и запускает effect заново.
+
+11. GameForm
+В option value находится id платформы.
+Пользователь видит name.
+Например:
+id = playstation
+name = PlayStation
+В игре сохраняется playstation.
+
+12. ЧТО ПОКАЗАТЬ
+- миграцию и seed;
+- таблицу platforms в Supabase;
+- таблицу games пустой;
+- Network с запросом на домен Supabase;
+- создание и редактирование игры;
+- кнопку «Обновить справочник»;
+- изменение name в SQL без изменения id;
+- error и empty;
+- отсутствие .env.local в Git;
+- что старого platforms.json больше нет.
+
+КОНТРОЛЬНЫЕ ВОПРОСЫ
+1. Primary key — уникальный ключ самой строки. Foreign key — ссылка на ключ другой таблицы.
+2. Форма даёт понятную ошибку пользователю, а ограничения БД защищают данные независимо от интерфейса.
+3. id должен быть стабильным, потому что на него ссылаются записи; name можно менять только для отображения.
+4. GRANT разрешает операцию, RLS решает, с какими строками её можно выполнять.
+5. games закрыта до ЛР №6, потому что ещё нет Supabase Auth и реального owner_id.
+6. Publishable key предназначен для клиента и работает вместе с RLS. Secret key обходит ограничения и должен храниться только на сервере.
+7. Миграция и seed позволяют воспроизвести базу заново, а не зависеть от ручных действий в Dashboard.
+8. В Network виден запрос к Supabase, а старый JSON-файл удалён.

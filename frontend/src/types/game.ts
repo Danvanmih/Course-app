@@ -12,3 +12,5 @@ export type Game = {
   rating: number
   status: GameStatus
 }
+
+export type GameDraft = Omit<Game, 'id'>

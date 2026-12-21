@@ -1,18 +1,18 @@
 import { useNavigate } from 'react-router'
 import { GameForm } from '../components/GameForm'
 import type { PlatformResource } from '../hooks/usePlatforms'
-import type { Game } from '../types/game'
+import type { GameDraft } from '../types/game'
 
 type NewGamePageProps = {
-  onAdd: (game: Game) => string
+  onAdd: (game: GameDraft) => Promise<string>
   platformResource: PlatformResource
 }
 
 export function NewGamePage({ onAdd, platformResource }: NewGamePageProps) {
   const navigate = useNavigate()
 
-  function handleSave(game: Game) {
-    const id = onAdd(game)
+  async function handleSave(game: GameDraft) {
+    const id = await onAdd(game)
     navigate(`/games/${id}`)
   }
 
@@ -21,7 +21,7 @@ export function NewGamePage({ onAdd, platformResource }: NewGamePageProps) {
       <p className="eyebrow">Новая запись</p>
       <h1>Добавление игры</h1>
       <p className="page-description">
-        Платформа выбирается из справочника Supabase.
+        После сохранения игра записывается в Supabase и принадлежит текущему пользователю.
       </p>
 
       <GameForm

@@ -4,12 +4,23 @@ import { GameCard } from '../components/GameCard'
 import type { PlatformResource } from '../hooks/usePlatforms'
 import type { Game } from '../types/game'
 
+type GameLoadStatus = 'idle' | 'loading' | 'success' | 'error'
+
 type GamesPageProps = {
   games: Game[]
+  gamesStatus: GameLoadStatus
+  gamesError: string
+  onRetryGames: () => void
   platformResource: PlatformResource
 }
 
-export function GamesPage({ games, platformResource }: GamesPageProps) {
+export function GamesPage({
+  games,
+  gamesStatus,
+  gamesError,
+  onRetryGames,
+  platformResource,
+}: GamesPageProps) {
   const [search, setSearch] = useState('')
 
   const filteredGames = games.filter((game) =>
@@ -24,10 +35,10 @@ export function GamesPage({ games, platformResource }: GamesPageProps) {
     <section>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Каталог</p>
+          <p className="eyebrow">Мои игры</p>
           <h1>Игровой магазин</h1>
           <p className="page-description">
-            В ЛР №5 справочник платформ загружается из таблицы Supabase.
+            В ЛР №6 игры загружаются из Supabase и доступны только владельцу аккаунта.
           </p>
         </div>
         <Link className="button" to="/games/new">Добавить игру</Link>
@@ -36,9 +47,7 @@ export function GamesPage({ games, platformResource }: GamesPageProps) {
       <div className="reference-panel">
         <strong>Справочник платформ из Supabase</strong>
 
-        {platformResource.status === 'loading' && (
-          <p>Загрузка платформ...</p>
-        )}
+        {platformResource.status === 'loading' && <p>Загрузка платформ...</p>}
 
         {platformResource.status === 'error' && (
           <>
@@ -83,9 +92,26 @@ export function GamesPage({ games, platformResource }: GamesPageProps) {
         />
       </div>
 
-      {filteredGames.length === 0 ? (
-        <p className="empty-state">Игры не найдены.</p>
-      ) : (
+      {(gamesStatus === 'idle' || gamesStatus === 'loading') && (
+        <p role="status" className="message-page">Загрузка личных игр...</p>
+      )}
+
+      {gamesStatus === 'error' && (
+        <div className="message-page">
+          <p className="form-error">{gamesError}</p>
+          <button className="button button--secondary" type="button" onClick={onRetryGames}>
+            Повторить загрузку
+          </button>
+        </div>
+      )}
+
+      {gamesStatus === 'success' && filteredGames.length === 0 && (
+        <p className="empty-state">
+          {games.length === 0 ? 'У вас пока нет сохранённых игр.' : 'Игры не найдены.'}
+        </p>
+      )}
+
+      {gamesStatus === 'success' && filteredGames.length > 0 && (
         <div className="game-list">
           {filteredGames.map((game) => (
             <GameCard key={game.id} game={game} platformName={getPlatformName(game.platform)} />

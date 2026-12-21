@@ -5,59 +5,69 @@
 **Автор:** Пахтусов Даниил Александрович  
 **Группа:** ФТ24ДР62ПИ1
 
-## Лабораторная работа №5
+## Лабораторная работа №6
 
-В ЛР №5 справочник платформ перенесён из локального JSON в Supabase. Основные игры пока остаются локальными в `useState`, поэтому после F5 пользовательские изменения сбрасываются. Постоянным на этом этапе становится только справочник `platforms`.
+В ЛР №6 добавлены Supabase Auth и постоянное хранение личных игр. Пользователь регистрируется или входит по email и паролю, после чего видит только собственные записи. CRUD игр выполняется через таблицу `games` в Supabase и сохраняется после перезагрузки и повторного входа.
 
-### Схема данных
+Публичный справочник `platforms` из ЛР №5 продолжает загружаться из Supabase без авторизации.
 
-| Таблица | Назначение | Ключ | Связь | Доступ из браузера |
-|---|---|---|---|---|
-| `platforms` | справочник игровых платформ | `id` | на него ссылается `games.platform_id` | только `SELECT` |
-| `games` | будущие личные записи игр | `id` | `platform_id -> platforms.id`, `owner_id -> auth.users.id` | закрыта до ЛР №6 |
+### Модель доступа
 
-В `platforms` хранятся стабильный `id` и отображаемое `name`. В локальной игре сохраняется `platform` с id платформы, а пользователю показывается `name`.
+| Таблица | `anon` | `authenticated` |
+|---|---|---|
+| `platforms` | только `SELECT` | только `SELECT` |
+| `games` | нет доступа | `SELECT`, `INSERT`, `UPDATE`, `DELETE` только своих строк |
 
-## Что добавлено
+У каждой строки `games` есть `owner_id`. Его значение по умолчанию задаётся через `auth.uid()`. Четыре отдельные RLS-политики разрешают пользователю читать, создавать, изменять и удалять только строки, где `owner_id` совпадает с id текущего пользователя.
 
-- `supabase/migrations/202611300001_initial_schema.sql` — таблицы, PK, FK, CHECK, RLS, права и политика чтения;
-- `supabase/seed.sql` — воспроизводимое заполнение платформ;
-- `frontend/src/lib/supabase.ts` — единый Supabase-клиент;
-- `frontend/src/services/platforms.ts` — запрос `platforms`, проверка ответа и структуры;
-- `frontend/src/hooks/usePlatforms.ts` — loading/error/success, повторный запрос и отмена устаревшего запроса;
-- `frontend/.env.example` — имена переменных окружения без секретных значений;
-- форма создания и редактирования использует `id` из Supabase, но показывает `name`;
-- добавлена кнопка «Обновить справочник».
+## Что добавлено в ЛР №6
 
-Старый `frontend/public/data/platforms.json` удалён и больше не используется как fallback.
+- `supabase/migrations/202612211758_games_owner_policies.sql` — default для `owner_id`, права роли `authenticated` и четыре owner-RLS политики;
+- `frontend/src/hooks/useAuth.ts` — состояния `checking`, `guest`, `authenticated`, восстановление и отслеживание сессии;
+- `frontend/src/components/RequireAuth.tsx` — защита личных маршрутов;
+- `frontend/src/pages/AuthPage.tsx` — регистрация и вход по email/паролю;
+- `frontend/src/services/games.ts` — постоянный CRUD игр через Supabase;
+- формы создания и редактирования ожидают асинхронное сохранение и блокируют повторную отправку;
+- после выхода или смены аккаунта личный список очищается;
+- демонстрационные игры ЛР №2 больше не используются как источник данных;
+- фильтр, карточка, маршруты, отмена и справочник платформ предыдущих лабораторных сохранены.
 
-## Настройка Supabase
+## Порядок применения Supabase
 
-1. Создать учебный проект Supabase.
-2. В SQL Editor выполнить файл:
+Для нового проекта:
+
+1. Выполнить `supabase/migrations/202611300001_initial_schema.sql`.
+2. Выполнить `supabase/seed.sql`.
+3. Выполнить `supabase/migrations/202612211758_games_owner_policies.sql`.
+
+После ЛР №6 `games.owner_id` получает default `auth.uid()`, роль `authenticated` получает CRUD-права, а RLS оставляет пользователю только его строки.
+
+## Настройка Authentication
+
+В Supabase Dashboard перед демонстрацией:
+
+1. Убедиться, что Email provider включён.
+2. Проверить фактическое состояние **Confirm email**. Код поддерживает оба варианта: если после `signUp` сессии нет, показывается просьба подтвердить email.
+3. В URL Configuration добавить фактический адрес Vite в разрешённые Redirect URLs, обычно:
 
 ```text
-supabase/migrations/202611300001_initial_schema.sql
+http://localhost:5173
 ```
 
-3. Затем выполнить:
+Регистрация передаёт `window.location.origin` как `emailRedirectTo`, поэтому фактический origin должен быть разрешён.
 
-```text
-supabase/seed.sql
-```
+## Переменные окружения
 
-4. В `frontend` создать `.env.local` по образцу `.env.example`:
+Создать `frontend/.env.local` по образцу `frontend/.env.example`:
 
 ```env
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
 ```
 
-Используется только publishable key. Secret key, `service_role` и пароль базы во frontend и Git не помещаются.
+`.env.local`, пароли, access/refresh tokens, secret key и `service_role` не коммитятся.
 
 ## Запуск
-
-Рекомендуемая версия Node.js указана в `.node-version`.
 
 ```bash
 cd frontend
@@ -65,7 +75,7 @@ npm ci
 npm run dev
 ```
 
-## Проверка сборки
+Проверка сборки:
 
 ```bash
 npm run build
@@ -74,13 +84,12 @@ npm run preview
 
 ## Что показать на защите
 
-1. SQL-миграцию: `platforms`, `games`, PK, FK, CHECK и RLS.
-2. `seed.sql` и строки таблицы `platforms` в Supabase.
-3. `frontend/.env.example` без настоящих ключей.
-4. `src/lib/supabase.ts` — один клиент на приложение.
-5. `src/services/platforms.ts` — `.from('platforms').select('id, name').order('name')`.
-6. В DevTools -> Network запрос к домену Supabase.
-7. В форме `option value` хранит `id`, а текстом отображается `name`.
-8. Изменить `name` в SQL Editor, нажать «Обновить справочник» и увидеть новое имя без изменения id.
-9. Показать error, empty и повторный запрос без потери введённых полей.
-10. Объяснить, что таблица `games` закрыта до ЛР №6, а CRUD игр пока остаётся локальным.
+1. Новую миграцию и четыре политики `games select/insert/update/delete own`.
+2. Регистрацию/вход и три состояния Auth.
+3. `RequireAuth`: гость с личного URL уходит на `/auth`.
+4. `services/games.ts`: CRUD идёт через Supabase, `owner_id` клиент не отправляет.
+5. Аккаунт A создаёт игру, обновляет страницу и снова её видит.
+6. После выхода список очищается и личный URL требует вход.
+7. Аккаунт B не видит игры A.
+8. Попытка подменить `owner_id` отклоняется RLS.
+9. Публичный справочник платформ и первый фильтр продолжают работать.

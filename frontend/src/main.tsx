@@ -3,11 +3,17 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import './index.css'
 import App from './App'
+import { SetupNotice } from './components/SetupNotice'
+import { isSupabaseConfigured } from './lib/supabase'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    {isSupabaseConfigured ? (
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    ) : (
+      <SetupNotice />
+    )}
   </StrictMode>,
 )

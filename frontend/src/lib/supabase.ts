@@ -3,8 +3,12 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
-if (!url || !publishableKey) {
-  throw new Error('Не настроены переменные Supabase в .env.local')
-}
+// Значения-заглушки из .env.example тоже считаем ненастроенными.
+export const isSupabaseConfigured =
+  Boolean(url && publishableKey) && !url.includes('your-project')
 
-export const supabase = createClient(url, publishableKey)
+// Без настроек приложение не открывается (см. main.tsx), поэтому запасные значения не используются.
+export const supabase = createClient(
+  url || 'http://localhost',
+  publishableKey || 'not-configured',
+)

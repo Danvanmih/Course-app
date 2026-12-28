@@ -68,7 +68,7 @@ export function SummaryPage({ session }: { session: Session }) {
       </form>
 
       {state.status === 'idle' && <p>Сводка ещё не рассчитана.</p>}
-      {pending && <p role="status">Идёт расчёт...</p>}
+      {pending && <p role="status">Идёт расчёт. Первый запрос после простоя сервера может занять больше времени.</p>}
 
       {state.status === 'error' && (
         <div className="form-error" role="alert">

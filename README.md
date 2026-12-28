@@ -82,6 +82,10 @@ cd frontend && npm run lint && npm run build && npm run preview
 
 Файлы `.env`, `.env.local`, пароли, токены и ключ `service_role` в Git не добавляются.
 
+## Публикация
+
+Сервисы описаны в `render.yaml`, пошаговая инструкция и таблица адресов: [docs/deployment.md](docs/deployment.md).
+
 Описание API: [docs/api.md](docs/api.md).
 
 История этапов и сценарии проверки: [docs/progress.md](docs/progress.md).

@@ -16,8 +16,8 @@ export function createApp(config: AppConfig) {
 
   app.disable('x-powered-by')
   app.use(cors({
-    origin: config.frontendOrigin,
-    methods: ['GET', 'POST'],
+    origin: config.allowedOrigins,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type'],
   }))
   app.use(express.json({ limit: '100kb' }))

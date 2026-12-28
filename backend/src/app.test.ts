@@ -62,7 +62,7 @@ before(async () => {
   api = createApp({
     supabaseUrl: address(supabase),
     supabaseKey: 'sb_publishable_test',
-    frontendOrigin: 'http://localhost:5173',
+    allowedOrigins: ['https://shop.example'],
   }).listen(0)
   await once(api, 'listening')
   base = address(api)
@@ -144,4 +144,17 @@ test('сводка читает все страницы, одновременн�
 test('неверный период - 400, старый маршрут ЛР 8 удалён - 404', async () => {
   assert.equal((await request('/api/summary?from=2026-01-01', 'token-a')).status, 400)
   assert.equal((await request('/api/summary/games', undefined, { items: [] })).status, 404)
+})
+
+test('CORS разрешает только заданный адрес', async () => {
+  const allowedFor = async (origin: string) => {
+    const response = await fetch(`${base}/api/games`, {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' },
+    })
+    return response.headers.get('access-control-allow-origin')
+  }
+
+  assert.equal(await allowedFor('https://shop.example'), 'https://shop.example')
+  assert.equal(await allowedFor('https://shop.example.evil.test'), null)
 })

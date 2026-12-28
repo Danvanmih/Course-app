@@ -272,12 +272,39 @@ h1 {
 
 .filter-panel {
   display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+.filter-panel label {
+  display: grid;
   gap: 6px;
-  margin-bottom: 24px;
-  max-width: 420px;
+  font-weight: 700;
+}
+
+.filter-panel__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.game-list--stale {
+  opacity: .5;
+}
+
+.empty-state h2 {
+  margin: 0 0 8px;
+}
+
+@media (max-width: 760px) {
+  .filter-panel {
+    grid-template-columns: 1fr;
+  }
 }
 
 .filter-panel input,
+.filter-panel select,
 .game-form input,
 .game-form textarea,
 .game-form select {
@@ -328,6 +355,9 @@ h1 {
 }
 
 .reference-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 0 0 24px;
   padding: 14px;
   border: 1px solid #d7dce4;
@@ -337,22 +367,6 @@ h1 {
 
 .reference-panel p {
   margin: 8px 0;
-}
-
-.platform-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.platform-list li {
-  padding: 5px 8px;
-  border: 1px solid #ccd3dd;
-  border-radius: 5px;
-  background: white;
 }
 
 .reference-message {

@@ -1,19 +1,15 @@
 import { useNavigate } from 'react-router'
 import { GameForm } from '../components/GameForm'
 import type { PlatformResource } from '../hooks/usePlatforms'
+import { createGame } from '../services/games'
 import type { GameDraft } from '../types/game'
 
-type NewGamePageProps = {
-  onAdd: (game: GameDraft) => Promise<string>
-  platformResource: PlatformResource
-}
-
-export function NewGamePage({ onAdd, platformResource }: NewGamePageProps) {
+export function NewGamePage({ platformResource }: { platformResource: PlatformResource }) {
   const navigate = useNavigate()
 
-  async function handleSave(game: GameDraft) {
-    const id = await onAdd(game)
-    navigate(`/games/${id}`)
+  async function handleSave(draft: GameDraft) {
+    const created = await createGame(draft)
+    navigate(`/games/${created.id}`)
   }
 
   return (

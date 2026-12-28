@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { PlatformResource } from '../hooks/usePlatforms'
-import type { Game, GameDraft, GameGenre, GameStatus } from '../types/game'
+import { gameStatusLabels, type GameDraft, type GameGenre, type GameStatus } from '../types/game'
 
 type GameFormProps = {
-  game?: Game
+  initial?: GameDraft
   buttonText: string
   onSave: (game: GameDraft) => Promise<void>
   onCancel: () => void
@@ -11,29 +11,35 @@ type GameFormProps = {
 }
 
 export function GameForm({
-  game,
+  initial,
   buttonText,
   onSave,
   onCancel,
   platformResource,
 }: GameFormProps) {
-  const [title, setTitle] = useState(game?.title ?? '')
-  const [description, setDescription] = useState(game?.description ?? '')
-  const [genre, setGenre] = useState<GameGenre>(game?.genre ?? 'Action')
-  const [platform, setPlatform] = useState(game?.platform ?? 'pc')
-  const [price, setPrice] = useState(game ? String(game.price) : '')
-  const [releaseDate, setReleaseDate] = useState(game?.releaseDate ?? '')
-  const [rating, setRating] = useState(game ? String(game.rating) : '5')
-  const [status, setStatus] = useState<GameStatus>(game?.status ?? 'available')
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [description, setDescription] = useState(initial?.description ?? '')
+  const [genre, setGenre] = useState<GameGenre>(initial?.genre ?? 'Action')
+  const [platform, setPlatform] = useState(initial?.platform ?? 'pc')
+  const [price, setPrice] = useState(initial ? String(initial.price) : '')
+  const [releaseDate, setReleaseDate] = useState(initial?.releaseDate ?? '')
+  const [rating, setRating] = useState(initial ? String(initial.rating ?? '') : '')
+  const [status, setStatus] = useState<GameStatus>(initial?.status ?? 'available')
   const [error, setError] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [pending, setPending] = useState(false)
+  const savingRef = useRef(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (title.trim() === '') {
-      setError('Введите название игры.')
+    // Защита от второго клика до того, как кнопка успеет заблокироваться.
+    if (savingRef.current) {
+      return
+    }
+
+    if (title.trim().length < 2 || title.trim().length > 100) {
+      setError('Название должно содержать от 2 до 100 символов.')
       return
     }
 
@@ -64,16 +70,20 @@ export function GameForm({
       return
     }
 
-    const numericRating = Number(rating)
+    const numericRating = rating.trim() === '' ? null : Number(rating)
 
-    if (!Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
-      setError('Рейтинг должен быть от 1 до 5.')
+    if (
+      numericRating !== null &&
+      (!Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5)
+    ) {
+      setError('Рейтинг должен быть от 1 до 5 или пустым.')
       return
     }
 
     setError('')
 
     try {
+      savingRef.current = true
       setPending(true)
       setSubmitError('')
 
@@ -92,6 +102,7 @@ export function GameForm({
         reason instanceof Error ? reason.message : 'Не удалось сохранить запись.',
       )
     } finally {
+      savingRef.current = false
       setPending(false)
     }
   }
@@ -101,8 +112,8 @@ export function GameForm({
 
   return (
     <form className="game-form" onSubmit={handleSubmit} noValidate>
-      {error && <p className="form-error">{error}</p>}
-      {submitError && <p className="form-error">{submitError}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {submitError && <p className="form-error" role="alert">{submitError}</p>}
 
       <label>
         Название
@@ -141,6 +152,9 @@ export function GameForm({
           disabled={!platformsReady || pending}
           onChange={(event) => setPlatform(event.target.value)}
         >
+          {!platformResource.platforms.some((item) => item.id === platform) && (
+            <option value={platform}>Выберите платформу</option>
+          )}
           {platformResource.platforms.map((item) => (
             <option key={item.id} value={item.id}>{item.name}</option>
           ))}
@@ -194,7 +208,7 @@ export function GameForm({
       </label>
 
       <label>
-        Рейтинг, 1-5
+        Рейтинг, 1-5 (необязательно)
         <input
           type="number"
           min="1"
@@ -213,9 +227,9 @@ export function GameForm({
           onChange={(event) => setStatus(event.target.value as GameStatus)}
           disabled={pending}
         >
-          <option value="available">В наличии</option>
-          <option value="preorder">Предзаказ</option>
-          <option value="out_of_stock">Нет в наличии</option>
+          {Object.entries(gameStatusLabels).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
         </select>
       </label>
 

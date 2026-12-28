@@ -5,91 +5,51 @@
 **Автор:** Пахтусов Даниил Александрович  
 **Группа:** ФТ24ДР62ПИ1
 
-## Лабораторная работа №6
+## Возможности
 
-В ЛР №6 добавлены Supabase Auth и постоянное хранение личных игр. Пользователь регистрируется или входит по email и паролю, после чего видит только собственные записи. CRUD игр выполняется через таблицу `games` в Supabase и сохраняется после перезагрузки и повторного входа.
+- регистрация и вход через Supabase Auth, личные маршруты закрыты для гостя;
+- создание, просмотр, изменение и удаление своих игр;
+- название платформы загружается вместе с игрой одним запросом;
+- поиск по названию и фильтры по статусу и платформе выполняет база данных;
+- отдельные экраны для пустого каталога, отсутствия совпадений и ошибки запроса.
 
-Публичный справочник `platforms` из ЛР №5 продолжает загружаться из Supabase без авторизации.
+## Модель данных и доступ
 
-### Модель доступа
-
-| Таблица | `anon` | `authenticated` |
+| Таблица | Гость (`anon`) | Пользователь (`authenticated`) |
 |---|---|---|
 | `platforms` | только `SELECT` | только `SELECT` |
-| `games` | нет доступа | `SELECT`, `INSERT`, `UPDATE`, `DELETE` только своих строк |
+| `games` | нет доступа | все операции, но только со своими строками |
 
-У каждой строки `games` есть `owner_id`. Его значение по умолчанию задаётся через `auth.uid()`. Четыре отдельные RLS-политики разрешают пользователю читать, создавать, изменять и удалять только строки, где `owner_id` совпадает с id текущего пользователя.
+Владельца строки назначает база (`owner_id default auth.uid()`), доступ ограничивают четыре политики RLS.
 
-## Что добавлено в ЛР №6
+Связь `games.platform_id -> platforms.id`: `ON UPDATE CASCADE`, `ON DELETE RESTRICT`. Платформу, у которой есть игры, удалить нельзя: сначала нужно удалить или перенести эти игры.
 
-- `supabase/migrations/202612211758_games_owner_policies.sql` — default для `owner_id`, права роли `authenticated` и четыре owner-RLS политики;
-- `frontend/src/hooks/useAuth.ts` — состояния `checking`, `guest`, `authenticated`, восстановление и отслеживание сессии;
-- `frontend/src/components/RequireAuth.tsx` — защита личных маршрутов;
-- `frontend/src/pages/AuthPage.tsx` — регистрация и вход по email/паролю;
-- `frontend/src/services/games.ts` — постоянный CRUD игр через Supabase;
-- формы создания и редактирования ожидают асинхронное сохранение и блокируют повторную отправку;
-- после выхода или смены аккаунта личный список очищается;
-- демонстрационные игры ЛР №2 больше не используются как источник данных;
-- фильтр, карточка, маршруты, отмена и справочник платформ предыдущих лабораторных сохранены.
+## База данных
 
-## Порядок применения Supabase
+SQL-файлы выполняются в SQL Editor строго по порядку:
 
-Для нового проекта:
+1. `supabase/migrations/202611300001_initial_schema.sql`
+2. `supabase/seed.sql`
+3. `supabase/migrations/202612211758_games_owner_policies.sql`
+4. `supabase/migrations/202612281530_games_platform_relation.sql`
 
-1. Выполнить `supabase/migrations/202611300001_initial_schema.sql`.
-2. Выполнить `supabase/seed.sql`.
-3. Выполнить `supabase/migrations/202612211758_games_owner_policies.sql`.
+Если проект уже был на ЛР 6, нужен только последний файл.
 
-После ЛР №6 `games.owner_id` получает default `auth.uid()`, роль `authenticated` получает CRUD-права, а RLS оставляет пользователю только его строки.
-
-## Настройка Authentication
-
-В Supabase Dashboard перед демонстрацией:
-
-1. Убедиться, что Email provider включён.
-2. Проверить фактическое состояние **Confirm email**. Код поддерживает оба варианта: если после `signUp` сессии нет, показывается просьба подтвердить email.
-3. В URL Configuration добавить фактический адрес Vite в разрешённые Redirect URLs, обычно:
-
-```text
-http://localhost:5173
-```
-
-Регистрация передаёт `window.location.origin` как `emailRedirectTo`, поэтому фактический origin должен быть разрешён.
-
-## Переменные окружения
-
-Создать `frontend/.env.local` по образцу `frontend/.env.example`:
-
-```env
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
-```
-
-`.env.local`, пароли, access/refresh tokens, secret key и `service_role` не коммитятся.
+В Supabase Dashboard проверьте: Authentication -> Sign In / Providers -> Email включён; в URL Configuration разрешён адрес `http://localhost:5173`.
 
 ## Запуск
+
+Нужен Node.js версии из `.node-version`.
 
 ```bash
 cd frontend
 npm ci
+cp .env.example .env.local   # заполнить URL и publishable key своего проекта
 npm run dev
 ```
 
-Проверка сборки:
+Проверка сборки: `npm run build`, затем `npm run preview`.
 
-```bash
-npm run build
-npm run preview
-```
+Файл `.env.local`, пароли, токены и ключ `service_role` в Git не добавляются.
 
-## Что показать на защите
-
-1. Новую миграцию и четыре политики `games select/insert/update/delete own`.
-2. Регистрацию/вход и три состояния Auth.
-3. `RequireAuth`: гость с личного URL уходит на `/auth`.
-4. `services/games.ts`: CRUD идёт через Supabase, `owner_id` клиент не отправляет.
-5. Аккаунт A создаёт игру, обновляет страницу и снова её видит.
-6. После выхода список очищается и личный URL требует вход.
-7. Аккаунт B не видит игры A.
-8. Попытка подменить `owner_id` отклоняется RLS.
-9. Публичный справочник платформ и первый фильтр продолжают работать.
+История этапов и сценарии проверки: [docs/progress.md](docs/progress.md).

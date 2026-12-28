@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import type { AuthState } from '../hooks/useAuth'
 
@@ -18,5 +19,10 @@ export function RequireAuth({ auth }: { auth: AuthState }) {
     )
   }
 
-  return <Outlet />
+  // При смене аккаунта key пересоздаёт страницы, и данные прошлого пользователя исчезают.
+  return (
+    <Fragment key={auth.session.user.id}>
+      <Outlet />
+    </Fragment>
+  )
 }

@@ -1,34 +1,23 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { GameCard } from '../components/GameCard'
+import { GameFiltersForm } from '../components/GameFiltersForm'
+import { LoadError, NoGames, NoMatches } from '../components/GamesState'
+import { useGames } from '../hooks/useGames'
 import type { PlatformResource } from '../hooks/usePlatforms'
-import type { Game } from '../types/game'
+import { emptyGameFilters, hasActiveFilters, type GameFilters } from '../services/games'
 
-type GameLoadStatus = 'idle' | 'loading' | 'success' | 'error'
+export function GamesPage({ platformResource }: { platformResource: PlatformResource }) {
+  const [appliedFilters, setAppliedFilters] = useState<GameFilters>(emptyGameFilters)
+  // Новый key пересоздаёт форму, чтобы внешний сброс очистил и её черновик.
+  const [formVersion, setFormVersion] = useState(0)
+  const { games, status, error, retry } = useGames(appliedFilters)
 
-type GamesPageProps = {
-  games: Game[]
-  gamesStatus: GameLoadStatus
-  gamesError: string
-  onRetryGames: () => void
-  platformResource: PlatformResource
-}
+  const hasFilters = hasActiveFilters(appliedFilters)
 
-export function GamesPage({
-  games,
-  gamesStatus,
-  gamesError,
-  onRetryGames,
-  platformResource,
-}: GamesPageProps) {
-  const [search, setSearch] = useState('')
-
-  const filteredGames = games.filter((game) =>
-    game.title.toLowerCase().includes(search.toLowerCase()),
-  )
-
-  function getPlatformName(id: string) {
-    return platformResource.platforms.find((item) => item.id === id)?.name ?? id
+  function resetFilters() {
+    setAppliedFilters(emptyGameFilters)
+    setFormVersion((value) => value + 1)
   }
 
   return (
@@ -38,84 +27,50 @@ export function GamesPage({
           <p className="eyebrow">Мои игры</p>
           <h1>Игровой магазин</h1>
           <p className="page-description">
-            В ЛР №6 игры загружаются из Supabase и доступны только владельцу аккаунта.
+            Личный каталог: поиск и фильтры выполняет база данных.
           </p>
         </div>
         <Link className="button" to="/games/new">Добавить игру</Link>
       </div>
 
+      <GameFiltersForm
+        key={formVersion}
+        initial={appliedFilters}
+        pending={status === 'loading'}
+        platformResource={platformResource}
+        onApply={setAppliedFilters}
+      />
+
       <div className="reference-panel">
-        <strong>Справочник платформ из Supabase</strong>
-
-        {platformResource.status === 'loading' && <p>Загрузка платформ...</p>}
-
+        {platformResource.status === 'loading' && <span>Загрузка справочника платформ...</span>}
         {platformResource.status === 'error' && (
-          <>
-            <p>Ошибка загрузки: {platformResource.error}</p>
-            <button className="button button--secondary" type="button" onClick={platformResource.retry}>
-              Повторить запрос
-            </button>
-          </>
+          <span role="alert">Справочник платформ недоступен: {platformResource.error}</span>
         )}
-
-        {platformResource.status === 'success' && platformResource.platforms.length === 0 && (
-          <>
-            <p>Таблица platforms вернула пустой список.</p>
-            <button className="button button--secondary" type="button" onClick={platformResource.retry}>
-              Повторить запрос
-            </button>
-          </>
+        {platformResource.status === 'success' && (
+          <span>
+            {platformResource.platforms.length === 0
+              ? 'Справочник платформ пуст.'
+              : `Платформ в справочнике: ${platformResource.platforms.length}.`}
+          </span>
         )}
-
-        {platformResource.status === 'success' && platformResource.platforms.length > 0 && (
-          <>
-            <ul className="platform-list">
-              {platformResource.platforms.map((platform) => (
-                <li key={platform.id}>{platform.name} <code>{platform.id}</code></li>
-              ))}
-            </ul>
-            <button className="button button--secondary" type="button" onClick={platformResource.retry}>
-              Обновить справочник
-            </button>
-          </>
-        )}
-      </div>
-
-      <div className="filter-panel">
-        <label htmlFor="search">Фильтр по названию</label>
-        <input
-          id="search"
-          type="search"
-          placeholder="Введите название"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </div>
-
-      {(gamesStatus === 'idle' || gamesStatus === 'loading') && (
-        <p role="status" className="message-page">Загрузка личных игр...</p>
-      )}
-
-      {gamesStatus === 'error' && (
-        <div className="message-page">
-          <p className="form-error">{gamesError}</p>
-          <button className="button button--secondary" type="button" onClick={onRetryGames}>
-            Повторить загрузку
+        {platformResource.status !== 'loading' && (
+          <button className="text-button" type="button" onClick={platformResource.retry}>
+            Обновить справочник
           </button>
-        </div>
+        )}
+      </div>
+
+      {status === 'loading' && <p role="status">Загрузка игр...</p>}
+
+      {status === 'error' && <LoadError message={error} onRetry={retry} />}
+
+      {status === 'success' && games.length === 0 && (
+        hasFilters ? <NoMatches onReset={resetFilters} /> : <NoGames />
       )}
 
-      {gamesStatus === 'success' && filteredGames.length === 0 && (
-        <p className="empty-state">
-          {games.length === 0 ? 'У вас пока нет сохранённых игр.' : 'Игры не найдены.'}
-        </p>
-      )}
-
-      {gamesStatus === 'success' && filteredGames.length > 0 && (
-        <div className="game-list">
-          {filteredGames.map((game) => (
-            <GameCard key={game.id} game={game} platformName={getPlatformName(game.platform)} />
-          ))}
+      {games.length > 0 && (
+        <div className={status === 'loading' ? 'game-list game-list--stale' : 'game-list'}>
+          {games.map((game) => <GameCard key={game.id} game={game} />)}
         </div>
       )}
     </section>

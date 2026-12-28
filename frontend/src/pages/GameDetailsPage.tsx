@@ -1,70 +1,40 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import type { PlatformResource } from '../hooks/usePlatforms'
-import type { Game } from '../types/game'
+import { GameMissing, LoadError } from '../components/GamesState'
+import { useGame } from '../hooks/useGame'
+import { deleteGame } from '../services/games'
+import { formatRating, gameStatusLabels } from '../types/game'
 
-type GameLoadStatus = 'idle' | 'loading' | 'success' | 'error'
-
-type GameDetailsPageProps = {
-  games: Game[]
-  gamesStatus: GameLoadStatus
-  gamesError: string
-  onDelete: (id: string) => Promise<void>
-  platformResource: PlatformResource
-}
-
-const statusLabels: Record<Game['status'], string> = {
-  available: 'В наличии',
-  preorder: 'Предзаказ',
-  out_of_stock: 'Нет в наличии',
-}
-
-export function GameDetailsPage({
-  games,
-  gamesStatus,
-  gamesError,
-  onDelete,
-  platformResource,
-}: GameDetailsPageProps) {
-  const { id } = useParams()
+export function GameDetailsPage() {
+  const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { resource, retry } = useGame(id)
   const [deletePending, setDeletePending] = useState(false)
   const [deleteError, setDeleteError] = useState('')
 
-  if (gamesStatus === 'idle' || gamesStatus === 'loading') {
+  if (resource.status === 'loading') {
     return <p role="status" className="message-page">Загрузка игры...</p>
   }
 
-  if (gamesStatus === 'error') {
-    return <p className="form-error">{gamesError}</p>
+  if (resource.status === 'error') {
+    return <LoadError message={resource.error} onRetry={retry} />
   }
 
-  const game = games.find((item) => item.id === id)
-
-  if (!game) {
-    return (
-      <section className="message-page">
-        <p className="eyebrow">Ошибка</p>
-        <h1>Игра не найдена</h1>
-        <p>Запись недоступна или не принадлежит текущему пользователю.</p>
-        <Link className="button" to="/games">К списку игр</Link>
-      </section>
-    )
+  if (resource.status === 'missing') {
+    return <GameMissing />
   }
 
-  const currentGame = game
-  const platformName =
-    platformResource.platforms.find((item) => item.id === currentGame.platform)?.name ?? currentGame.platform
+  const { game } = resource
 
   async function handleDelete() {
-    if (!window.confirm(`Удалить игру «${currentGame.title}»?`)) {
+    if (!window.confirm(`Удалить игру «${game.title}»?`)) {
       return
     }
 
     try {
       setDeletePending(true)
       setDeleteError('')
-      await onDelete(currentGame.id)
+      await deleteGame(game.id)
       navigate('/games')
     } catch (reason) {
       setDeleteError(reason instanceof Error ? reason.message : 'Не удалось удалить игру.')
@@ -77,30 +47,30 @@ export function GameDetailsPage({
     <section>
       <Link className="back-link" to="/games">← К списку игр</Link>
 
-      {deleteError && <p className="form-error">{deleteError}</p>}
+      {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
 
       <div className="details-card">
         <div className="details-card__heading">
           <div>
-            <p className="eyebrow">{currentGame.genre}</p>
-            <h1>{currentGame.title}</h1>
+            <p className="eyebrow">{game.genre}</p>
+            <h1>{game.title}</h1>
           </div>
-          <strong className="details-card__price">${currentGame.price.toFixed(2)}</strong>
+          <strong className="details-card__price">${game.price.toFixed(2)}</strong>
         </div>
 
-        <p className="details-card__description">{currentGame.description}</p>
+        <p className="details-card__description">{game.description}</p>
 
         <dl className="details-grid">
-          <div><dt>Жанр</dt><dd>{currentGame.genre}</dd></div>
-          <div><dt>Платформа</dt><dd>{platformName}</dd></div>
-          <div><dt>Дата выхода</dt><dd>{currentGame.releaseDate}</dd></div>
-          <div><dt>Рейтинг</dt><dd>{currentGame.rating.toFixed(1)} / 5</dd></div>
-          <div><dt>Статус</dt><dd>{statusLabels[currentGame.status]}</dd></div>
-          <div><dt>ID</dt><dd>{currentGame.id}</dd></div>
+          <div><dt>Жанр</dt><dd>{game.genre}</dd></div>
+          <div><dt>Платформа</dt><dd>{game.platformName}</dd></div>
+          <div><dt>Дата выхода</dt><dd>{game.releaseDate}</dd></div>
+          <div><dt>Рейтинг</dt><dd>{formatRating(game.rating)}</dd></div>
+          <div><dt>Статус</dt><dd>{gameStatusLabels[game.status]}</dd></div>
+          <div><dt>ID</dt><dd>{game.id}</dd></div>
         </dl>
 
         <div className="details-actions">
-          <Link className="button button--secondary" to={`/games/${currentGame.id}/edit`}>Редактировать</Link>
+          <Link className="button button--secondary" to={`/games/${game.id}/edit`}>Редактировать</Link>
           <button className="button button--danger" type="button" onClick={handleDelete} disabled={deletePending}>
             {deletePending ? 'Удаление...' : 'Удалить'}
           </button>

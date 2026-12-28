@@ -7,10 +7,22 @@ export type Game = {
   description: string
   genre: GameGenre
   platform: string
+  platformName: string
   price: number
   releaseDate: string
-  rating: number
+  rating: number | null
   status: GameStatus
 }
 
-export type GameDraft = Omit<Game, 'id'>
+// Название платформы приходит из связанной таблицы, поэтому форма его не отправляет.
+export type GameDraft = Omit<Game, 'id' | 'platformName'>
+
+export const gameStatusLabels: Record<GameStatus, string> = {
+  available: 'В наличии',
+  preorder: 'Предзаказ',
+  out_of_stock: 'Нет в наличии',
+}
+
+export function formatRating(rating: number | null): string {
+  return rating === null ? 'нет оценки' : `${rating.toFixed(1)} / 5`
+}

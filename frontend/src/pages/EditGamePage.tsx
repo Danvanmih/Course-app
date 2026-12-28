@@ -1,65 +1,46 @@
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { GameForm } from '../components/GameForm'
+import { GameMissing, LoadError } from '../components/GamesState'
+import { useGame } from '../hooks/useGame'
 import type { PlatformResource } from '../hooks/usePlatforms'
-import type { Game, GameDraft } from '../types/game'
+import { updateGame } from '../services/games'
+import type { GameDraft } from '../types/game'
 
-type GameLoadStatus = 'idle' | 'loading' | 'success' | 'error'
-
-type EditGamePageProps = {
-  games: Game[]
-  gamesStatus: GameLoadStatus
-  gamesError: string
-  onUpdate: (id: string, game: GameDraft) => Promise<void>
-  platformResource: PlatformResource
-}
-
-export function EditGamePage({
-  games,
-  gamesStatus,
-  gamesError,
-  onUpdate,
-  platformResource,
-}: EditGamePageProps) {
-  const { id } = useParams()
+export function EditGamePage({ platformResource }: { platformResource: PlatformResource }) {
+  const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { resource, retry } = useGame(id)
 
-  if (gamesStatus === 'idle' || gamesStatus === 'loading') {
+  if (resource.status === 'loading') {
     return <p role="status" className="message-page">Загрузка игры...</p>
   }
 
-  if (gamesStatus === 'error') {
-    return <p className="form-error">{gamesError}</p>
+  if (resource.status === 'error') {
+    return <LoadError message={resource.error} onRetry={retry} />
   }
 
-  const game = games.find((item) => item.id === id)
-
-  if (!game) {
-    return (
-      <section className="message-page">
-        <h1>Игра не найдена</h1>
-        <Link className="button" to="/games">К списку игр</Link>
-      </section>
-    )
+  if (resource.status === 'missing') {
+    return <GameMissing />
   }
 
-  const currentGame = game
+  const { game } = resource
 
-  async function handleSave(updatedGame: GameDraft) {
-    await onUpdate(currentGame.id, updatedGame)
-    navigate(`/games/${currentGame.id}`)
+  async function handleSave(draft: GameDraft) {
+    await updateGame(id, draft)
+    navigate(`/games/${id}`)
   }
 
   return (
     <section>
       <p className="eyebrow">Редактирование</p>
-      <h1>{currentGame.title}</h1>
+      <h1>{game.title}</h1>
 
       <GameForm
-        key={currentGame.id}
-        game={currentGame}
+        key={game.id}
+        initial={game}
         buttonText="Сохранить"
         onSave={handleSave}
-        onCancel={() => navigate(`/games/${currentGame.id}`)}
+        onCancel={() => navigate(`/games/${id}`)}
         platformResource={platformResource}
       />
     </section>

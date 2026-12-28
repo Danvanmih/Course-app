@@ -1,23 +1,12 @@
 import { Link } from 'react-router'
-import type { Game } from '../types/game'
+import { formatRating, gameStatusLabels, type Game } from '../types/game'
 
-type GameCardProps = {
-  game: Game
-  platformName: string
-}
-
-const statusLabels: Record<Game['status'], string> = {
-  available: 'В наличии',
-  preorder: 'Предзаказ',
-  out_of_stock: 'Нет в наличии',
-}
-
-export function GameCard({ game, platformName }: GameCardProps) {
+export function GameCard({ game }: { game: Game }) {
   return (
     <article className="game-card">
       <div className="game-card__top">
         <span className="game-card__genre">{game.genre}</span>
-        <span className={`status status--${game.status}`}>{statusLabels[game.status]}</span>
+        <span className={`status status--${game.status}`}>{gameStatusLabels[game.status]}</span>
       </div>
 
       <h2>
@@ -26,8 +15,8 @@ export function GameCard({ game, platformName }: GameCardProps) {
       <p>{game.description}</p>
 
       <div className="game-card__meta">
-        <span>{platformName}</span>
-        <span>Рейтинг: {game.rating.toFixed(1)}</span>
+        <span>{game.platformName}</span>
+        <span>Рейтинг: {formatRating(game.rating)}</span>
       </div>
 
       <div className="game-card__footer">

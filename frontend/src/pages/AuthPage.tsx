@@ -153,7 +153,7 @@ export function AuthPage({ auth }: { auth: AuthState }) {
             : mode === 'signin'
               ? 'Войти'
               : 'Зарегистрироваться'}
-        </buttton>
+        </button>
       </form>
     </section>
   )

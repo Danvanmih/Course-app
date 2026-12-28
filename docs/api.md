@@ -1,39 +1,71 @@
 # API SuperGameShop
 
-Базовый адрес локально: `http://localhost:3000`. Успешный ответ сводки приходит в поле `data`, ошибка любого маршрута - в поле `error`:
+Базовый адрес локально: `http://localhost:3000`. Успешный ответ предметных маршрутов приходит в поле `data`, ошибка любого маршрута - в поле `error`. Поле `fields` необязательное:
 
 ```json
-{ "error": { "code": "VALIDATION_ERROR", "message": "Текст ошибки" } }
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Проверьте поля формы",
+    "fields": { "price": "Нужно число больше нуля, не более двух знаков после запятой" }
+  }
+}
 ```
 
 | Код | `error.code` | Когда |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | битый JSON или неверные поля |
-| 404 | `NOT_FOUND` | неизвестный маршрут или вид сводки |
+| 400 | `VALIDATION_ERROR` | битый JSON, неверные поля или параметры |
+| 401 | `UNAUTHORIZED` | токена нет, он истёк, подделан или пользователь удалён |
+| 404 | `NOT_FOUND` | неизвестный маршрут |
+| 409 | `CONFLICT` | нарушение уникальности в базе |
 | 413 | `PAYLOAD_TOO_LARGE` | тело больше 100 КБ |
-| 500 | `INTERNAL_ERROR` | непредвиденная ошибка |
+| 500 | `INTERNAL_ERROR` | непредвиденная ошибка или недоступность Supabase |
+
+В `games` сейчас нет уникальных полей, поэтому 409 на практике не возникает: код только сопоставлен с нарушением `UNIQUE`.
+
+## Авторизация
+
+Маршруты, кроме health, требуют заголовок `Authorization: Bearer <access token>`. Сервер проверяет токен через `auth.getUser` и создаёт отдельный клиент Supabase на каждый запрос, поэтому база применяет RLS от имени этого пользователя. Ключ `service_role` не используется.
 
 ## GET /api/health
 
-Ответ 200: `{ "status": "ok" }`.
+Без авторизации. Ответ 200: `{ "status": "ok" }`.
 
-## POST /api/summary/games
+## POST /api/games
 
-Временный маршрут ЛР 8: считает показатели по присланным данным, ничего не сохраняет и не обращается к базе. В ЛР 9 его заменит серверная сводка по данным Supabase.
-
-Тело, не больше 500 записей:
+Создаёт игру текущего пользователя.
 
 ```json
 {
-  "items": [
-    { "status": "available", "releaseDate": "2024-05-05" },
-    { "status": "preorder", "releaseDate": "2020-01-01" }
-  ]
+  "platformId": "pc",
+  "title": "Doom",
+  "description": "Шутер",
+  "genre": "Action",
+  "price": 19.99,
+  "releaseDate": "2024-05-05",
+  "rating": null,
+  "status": "available"
 }
 ```
 
-- `status`: `available`, `preorder` или `out_of_stock`;
-- `releaseDate`: существующая дата `YYYY-MM-DD`.
+| Поле | Правило |
+|---|---|
+| `platformId` | id из справочника `platforms` |
+| `title` | 2-100 символов |
+| `description` | 1-2000 символов |
+| `genre` | `RPG`, `Action`, `Strategy`, `Racing`, `Adventure` |
+| `price` | от 0.01 до 99999999.99, не более двух знаков после запятой |
+| `releaseDate` | существующая дата `YYYY-MM-DD` |
+| `rating` | от 1 до 5 с шагом 0.1 или `null` |
+| `status` | `available`, `preorder`, `out_of_stock` |
+
+Поля `id`, `owner_id` и `created_at` назначает сервер, их передача даёт 400. Остальные неизвестные поля игнорируются.
+
+Ответ 201: `{ "data": { ... } }`, в `data` - созданная строка `games` с вложенной платформой `platform: { id, name }`.
+
+## GET /api/summary?from=YYYY-MM-DD&to=YYYY-MM-DD
+
+Считает показатели по играм текущего пользователя, дата выхода которых попадает в период. Обе даты обязательны и входят в период, длина не больше 50 лет. `release_date` хранит календарный день без времени, поэтому перевод часовых поясов не нужен.
 
 Ответ 200:
 
@@ -43,15 +75,8 @@
 
 - `total` - всего игр;
 - `availableShare` - доля игр в наличии, в процентах, до одного знака;
-- `overduePreorders` - предзаказы, дата выхода которых уже прошла. Сегодняшняя дата (UTC) не считается прошедшей.
+- `overduePreorders` - предзаказы, дата выхода которых раньше сегодняшней по UTC.
 
-## Проверка вручную
+## Изменения
 
-```bash
-curl -i http://localhost:3000/api/health
-curl -i -X POST http://localhost:3000/api/summary/games -H "Content-Type: application/json" -d "{\"items\":[]}"
-curl -i -X POST http://localhost:3000/api/summary/games -H "Content-Type: application/json" -d "{oops"
-curl -i -X POST http://localhost:3000/api/summary/books -H "Content-Type: application/json" -d "{\"items\":[]}"
-```
-
-Ожидаемые коды: 200, 200, 400, 404.
+В ЛР 9 удалён временный маршрут `POST /api/summary/:kind`: браузер больше не присылает данные для расчёта.

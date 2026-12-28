@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { PlatformResource } from '../hooks/usePlatforms'
+import { ApiError } from '../services/api'
 import { gameStatusLabels, type GameDraft, type GameGenre, type GameStatus } from '../types/game'
 
 type GameFormProps = {
@@ -8,6 +9,17 @@ type GameFormProps = {
   onSave: (game: GameDraft) => Promise<void>
   onCancel: () => void
   platformResource: PlatformResource
+}
+
+const fieldLabels: Record<string, string> = {
+  title: 'Название',
+  description: 'Описание',
+  genre: 'Жанр',
+  platformId: 'Платформа',
+  price: 'Цена',
+  releaseDate: 'Дата выхода',
+  rating: 'Рейтинг',
+  status: 'Статус',
 }
 
 export function GameForm({
@@ -27,6 +39,7 @@ export function GameForm({
   const [status, setStatus] = useState<GameStatus>(initial?.status ?? 'available')
   const [error, setError] = useState('')
   const [submitError, setSubmitError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [pending, setPending] = useState(false)
   const savingRef = useRef(false)
 
@@ -86,6 +99,7 @@ export function GameForm({
       savingRef.current = true
       setPending(true)
       setSubmitError('')
+      setFieldErrors({})
 
       await onSave({
         title: title.trim(),
@@ -98,6 +112,7 @@ export function GameForm({
         status,
       })
     } catch (reason) {
+      setFieldErrors(reason instanceof ApiError ? reason.fields : {})
       setSubmitError(
         reason instanceof Error ? reason.message : 'Не удалось сохранить запись.',
       )
@@ -113,7 +128,18 @@ export function GameForm({
   return (
     <form className="game-form" onSubmit={handleSubmit} noValidate>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {submitError && <p className="form-error" role="alert">{submitError}</p>}
+      {submitError && (
+        <div className="form-error" role="alert">
+          {submitError}
+          {Object.keys(fieldErrors).length > 0 && (
+            <ul>
+              {Object.entries(fieldErrors).map(([name, message]) => (
+                <li key={name}>{fieldLabels[name] ?? name}: {message}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <label>
         Название

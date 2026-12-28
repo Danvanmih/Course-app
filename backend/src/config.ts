@@ -5,6 +5,16 @@ if (existsSync('.env')) {
   process.loadEnvFile('.env')
 }
 
+function required(name: string): string {
+  const value = process.env[name]?.trim()
+
+  if (!value) {
+    throw new Error(`Не задана переменная окружения ${name}`)
+  }
+
+  return value
+}
+
 function readPort(value: string | undefined): number {
   const port = Number(value ?? 3000)
 
@@ -15,7 +25,17 @@ function readPort(value: string | undefined): number {
   return port
 }
 
-export const config = {
-  port: readPort(process.env.PORT),
-  frontendOrigin: process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173',
+export type AppConfig = {
+  supabaseUrl: string
+  supabaseKey: string
+  frontendOrigin: string
+}
+
+export function readConfig(): AppConfig & { port: number } {
+  return {
+    supabaseUrl: required('SUPABASE_URL'),
+    supabaseKey: required('SUPABASE_PUBLISHABLE_KEY'),
+    frontendOrigin: required('FRONTEND_ORIGIN'),
+    port: readPort(process.env.PORT),
+  }
 }

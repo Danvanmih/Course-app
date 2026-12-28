@@ -1,12 +1,11 @@
-import { badRequest } from './errors.js'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DateRange } from './dates.js'
+import { mapSupabaseError } from './errors.js'
+import type { GameStatus } from './games.js'
 
-const statuses = ['available', 'preorder', 'out_of_stock'] as const
-const maxItems = 500
+const pageSize = 500
 
-export type SummaryGame = {
-  status: (typeof statuses)[number]
-  releaseDate: string
-}
+export type SummaryGame = { status: GameStatus; releaseDate: string }
 
 export type GameSummary = {
   total: number
@@ -30,42 +29,32 @@ export function calculateGameSummary(items: SummaryGame[], today: string): GameS
   }
 }
 
-export function isCalendarDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false
+// Supabase ограничивает размер ответа, поэтому читаем страницами до первой неполной.
+// Чужие строки отсекает RLS: клиент создан с токеном пользователя.
+export async function loadAllGamesForSummary(
+  client: SupabaseClient,
+  range: DateRange,
+): Promise<SummaryGame[]> {
+  const games: SummaryGame[] = []
+
+  for (let start = 0; ; start += pageSize) {
+    const { data, error } = await client
+      .from('games')
+      .select('status, release_date')
+      .gte('release_date', range.from)
+      .lte('release_date', range.to)
+      .order('id')
+      .range(start, start + pageSize - 1)
+      .overrideTypes<{ status: GameStatus; release_date: string }[], { merge: false }>()
+
+    if (error) {
+      throw mapSupabaseError(error)
+    }
+
+    games.push(...data.map((row) => ({ status: row.status, releaseDate: row.release_date })))
+
+    if (data.length < pageSize) {
+      return games
+    }
   }
-
-  const date = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-}
-
-function parseSummaryGame(value: unknown, index: number): SummaryGame {
-  if (typeof value !== 'object' || value === null) {
-    throw badRequest(`items[${index}] должен быть объектом`)
-  }
-
-  const item = value as Record<string, unknown>
-  const status = statuses.find((known) => known === item.status)
-
-  if (!status) {
-    throw badRequest(`items[${index}].status: допустимы ${statuses.join(', ')}`)
-  }
-
-  if (!isCalendarDate(item.releaseDate)) {
-    throw badRequest(`items[${index}].releaseDate должен быть датой YYYY-MM-DD`)
-  }
-
-  return { status, releaseDate: item.releaseDate }
-}
-
-export function parseSummaryBody(value: unknown): SummaryGame[] {
-  if (typeof value !== 'object' || value === null || !('items' in value) || !Array.isArray(value.items)) {
-    throw badRequest('Ожидается объект с массивом items')
-  }
-
-  if (value.items.length > maxItems) {
-    throw badRequest(`Можно передать не больше ${maxItems} записей`)
-  }
-
-  return value.items.map(parseSummaryGame)
 }

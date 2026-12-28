@@ -1,7 +1,9 @@
 import { createApp } from './app.js'
-import { config } from './config.js'
+import { readConfig } from './config.js'
 
-createApp(config.frontendOrigin).listen(config.port, (error) => {
+const config = readConfig()
+
+createApp(config).listen(config.port, (error) => {
   if (error) {
     throw error
   }

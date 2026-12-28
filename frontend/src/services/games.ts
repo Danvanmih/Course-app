@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import type { Game, GameDraft, GameGenre, GameStatus } from '../types/game'
+import { apiFetch } from './api'
 
 type GameRow = {
   id: string
@@ -155,19 +156,15 @@ export async function getGame(id: string): Promise<Game | null> {
   return data ? fromRow(data) : null
 }
 
-export async function createGame(draft: GameDraft): Promise<Game> {
-  const { data, error } = await supabase
-    .from('games')
-    .insert(toWrite(draft))
-    .select(gameColumns)
-    .single()
-    .overrideTypes<GameRow, { merge: false }>()
+// Создание идёт через собственный API: он проверяет пользователя и поля формы.
+export async function createGameViaApi(draft: GameDraft, accessToken: string): Promise<Game> {
+  const { platform, ...rest } = draft
+  const row = await apiFetch<GameRow>('/api/games', accessToken, {
+    method: 'POST',
+    body: { platformId: platform, ...rest },
+  })
 
-  if (error) {
-    throw toError('Не удалось создать игру', error)
-  }
-
-  return fromRow(data)
+  return fromRow(row)
 }
 
 export async function updateGame(id: string, draft: GameDraft): Promise<Game> {

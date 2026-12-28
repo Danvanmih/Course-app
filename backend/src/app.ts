@@ -1,16 +1,24 @@
 import cors from 'cors'
-import express from 'express'
-import { errorHandler, HttpError, notFound } from './errors.js'
-import { calculateGameSummary, parseSummaryBody } from './summary.js'
+import express, { type Request, type Response } from 'express'
+import { requireUser, type AuthLocals } from './auth.js'
+import type { AppConfig } from './config.js'
+import { parseDateRange } from './dates.js'
+import { errorHandler, notFound } from './errors.js'
+import { insertGame, parseCreateGame } from './games.js'
+import { calculateGameSummary, loadAllGamesForSummary } from './summary.js'
+import { createUserClient, createVerifierClient } from './supabase.js'
 
-export function createApp(frontendOrigin: string) {
+type AuthResponse = Response<unknown, AuthLocals>
+
+export function createApp(config: AppConfig) {
   const app = express()
-  app.disable('x-powered-by')
+  const withUser = requireUser(createVerifierClient(config))
 
+  app.disable('x-powered-by')
   app.use(cors({
-    origin: frontendOrigin,
+    origin: config.frontendOrigin,
     methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Authorization', 'Content-Type'],
   }))
   app.use(express.json({ limit: '100kb' }))
 
@@ -18,14 +26,17 @@ export function createApp(frontendOrigin: string) {
     res.json({ status: 'ok' })
   })
 
-  app.post('/api/summary/:kind', (req, res) => {
-    if (req.params.kind !== 'games') {
-      throw new HttpError(404, 'NOT_FOUND', 'Неизвестный вид сводки')
-    }
+  app.post('/api/games', withUser, async (req: Request, res: AuthResponse) => {
+    const { token, userId } = res.locals.auth
+    const input = parseCreateGame(req.body)
+    const data = await insertGame(createUserClient(config, token), userId, input)
+    res.status(201).json({ data })
+  })
 
-    const items = parseSummaryBody(req.body)
-    const today = new Date().toISOString().slice(0, 10)
-    res.json({ data: calculateGameSummary(items, today) })
+  app.get('/api/summary', withUser, async (req: Request, res: AuthResponse) => {
+    const range = parseDateRange(req.query)
+    const games = await loadAllGamesForSummary(createUserClient(config, res.locals.auth.token), range)
+    res.json({ data: calculateGameSummary(games, range.today) })
   })
 
   app.use(notFound)

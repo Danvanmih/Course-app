@@ -15,6 +15,7 @@ import './App.css'
 export default function App() {
   const auth = useAuth()
   const platformResource = usePlatforms()
+  const session = auth.status === 'authenticated' ? auth.session : null
 
   return (
     <Routes>
@@ -24,10 +25,13 @@ export default function App() {
 
         <Route element={<RequireAuth auth={auth} />}>
           <Route path="games" element={<GamesPage platformResource={platformResource} />} />
-          <Route path="games/new" element={<NewGamePage platformResource={platformResource} />} />
+          <Route
+            path="games/new"
+            element={session && <NewGamePage session={session} platformResource={platformResource} />}
+          />
           <Route path="games/:id/edit" element={<EditGamePage platformResource={platformResource} />} />
           <Route path="games/:id" element={<GameDetailsPage />} />
-          <Route path="summary" element={<SummaryPage />} />
+          <Route path="summary" element={session && <SummaryPage session={session} />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

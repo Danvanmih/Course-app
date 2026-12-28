@@ -25,6 +25,14 @@
 
 Связь `games.platform_id -> platforms.id`: `ON UPDATE CASCADE`, `ON DELETE RESTRICT`. Платформу, у которой есть игры, удалить нельзя: сначала нужно удалить или перенести эти игры.
 
+## Путь запроса
+
+- создание игры: React -> `POST /api/games` -> Supabase;
+- сводка: React -> `GET /api/summary` -> Supabase;
+- список, карточка, изменение и удаление: React -> Supabase под RLS.
+
+Сервер проверяет токен пользователя и обращается к базе от его имени, `service_role` не используется.
+
 ## База данных
 
 SQL-файлы выполняются в SQL Editor строго по порядку:
@@ -45,7 +53,7 @@ SQL-файлы выполняются в SQL Editor строго по поряд
 ```bash
 cd backend
 npm ci
-cp .env.example .env
+cp .env.example .env         # заполнить URL и publishable key своего проекта
 npm run dev                  # http://localhost:3000
 ```
 
@@ -58,10 +66,10 @@ npm run dev                  # http://localhost:5173
 
 | Файл | Переменные |
 |---|---|
-| `backend/.env` | `PORT`, `FRONTEND_ORIGIN` |
+| `backend/.env` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRONTEND_ORIGIN`, `PORT` |
 | `frontend/.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_BASE_URL` |
 
-После изменения переменных `VITE_` перезапустите Vite.
+Backend и frontend должны использовать один и тот же проект Supabase. После изменения переменных `VITE_` перезапустите Vite.
 
 ## Проверка
 

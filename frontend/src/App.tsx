@@ -9,6 +9,7 @@ import { GameDetailsPage } from './pages/GameDetailsPage'
 import { GamesPage } from './pages/GamesPage'
 import { NewGamePage } from './pages/NewGamePage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { SummaryPage } from './pages/SummaryPage'
 import './App.css'
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="games/new" element={<NewGamePage platformResource={platformResource} />} />
           <Route path="games/:id/edit" element={<EditGamePage platformResource={platformResource} />} />
           <Route path="games/:id" element={<GameDetailsPage />} />
+          <Route path="summary" element={<SummaryPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

@@ -289,6 +289,10 @@ h1 {
   gap: 8px;
 }
 
+.summary-actions {
+  margin: 20px 0;
+}
+
 .game-list--stale {
   opacity: .5;
 }

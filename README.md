@@ -11,6 +11,7 @@
 - создание, просмотр, изменение и удаление своих игр;
 - название платформы загружается вместе с игрой одним запросом;
 - поиск по названию и фильтры по статусу и платформе выполняет база данных;
+- сводка по каталогу, которую считает собственный Node API;
 - отдельные экраны для пустого каталога, отсутствия совпадений и ошибки запроса.
 
 ## Модель данных и доступ
@@ -39,17 +40,40 @@ SQL-файлы выполняются в SQL Editor строго по поряд
 
 ## Запуск
 
-Нужен Node.js версии из `.node-version`.
+Нужен Node.js версии из `.node-version`. Backend и frontend запускаются в двух терминалах.
+
+```bash
+cd backend
+npm ci
+cp .env.example .env
+npm run dev                  # http://localhost:3000
+```
 
 ```bash
 cd frontend
 npm ci
 cp .env.example .env.local   # заполнить URL и publishable key своего проекта
-npm run dev
+npm run dev                  # http://localhost:5173
 ```
 
-Проверка сборки: `npm run build`, затем `npm run preview`.
+| Файл | Переменные |
+|---|---|
+| `backend/.env` | `PORT`, `FRONTEND_ORIGIN` |
+| `frontend/.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_BASE_URL` |
 
-Файл `.env.local`, пароли, токены и ключ `service_role` в Git не добавляются.
+После изменения переменных `VITE_` перезапустите Vite.
+
+## Проверка
+
+```bash
+cd backend && npm run typecheck && npm test
+cd frontend && npm run lint && npm run build && npm run preview
+```
+
+Собранный сервер запускает `npm start`. Папка `backend/dist` создаётся командой `npm run build` и в Git не хранится.
+
+Файлы `.env`, `.env.local`, пароли, токены и ключ `service_role` в Git не добавляются.
+
+Описание API: [docs/api.md](docs/api.md).
 
 История этапов и сценарии проверки: [docs/progress.md](docs/progress.md).
